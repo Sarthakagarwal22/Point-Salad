@@ -7,6 +7,7 @@ import { generateDeck, balancePiles } from "./utils/deck";
 import { calculateSinglePlayerScore } from "./utils/score";
 import Card from "./components/Card";
 import PlayerBoard from "./components/PlayerBoard";
+import PlayersAccordion from "./components/PlayersAccordion";
 import TutorialModal from "./components/TutorialModal";
 import {
   Trophy,
@@ -17,7 +18,6 @@ import {
   ChefHat,
   Info,
   BookOpen,
-  X,
 } from "lucide-react";
 
 export default function PointSaladGame() {
@@ -313,7 +313,7 @@ export default function PointSaladGame() {
     const rankedPlayers = endScores
       .map((s, idx) => ({ ...s, playerId: idx }))
       .sort((a, b) => b.total - a.total);
-    const winnerId = rankedPlayers[0].playerId;
+    const winnerId = rankedPlayers[0]?.playerId ?? 0;
     return (
       <div
         className={`min-h-screen flex items-center justify-center p-4 bg-slate-800`}
@@ -444,8 +444,8 @@ export default function PointSaladGame() {
           </div>
         </div>
       </header>
+
       <main className="flex-1 max-w-6xl mx-auto w-full p-4 flex flex-col gap-6 pb-20">
-        {/* Market Section */}
         <section
           className={`rounded-xl p-6 shadow-sm border ${"bg-slate-800 border-slate-700"}`}
         >
@@ -462,7 +462,6 @@ export default function PointSaladGame() {
             </span>
           </h2>
           <div className="flex flex-col md:flex-row gap-8 items-center justify-center">
-            {/* Draw Piles */}
             <div className="flex gap-4">
               {drawPiles.map((pile, idx) => (
                 <div key={`pile-${idx}`} className="relative group">
@@ -495,9 +494,7 @@ export default function PointSaladGame() {
                 </div>
               ))}
             </div>
-            {/* Arrow Divider for Desktop */}
             <div className={`hidden md:block text-2xl text-slate-600`}>➔</div>
-            {/* Veggie Market Grid */}
             <div className="grid grid-cols-3 gap-2 sm:gap-4 relative">
               {market.map((card, idx) => (
                 <div key={`mkt-${idx}`} className="relative">
@@ -514,7 +511,6 @@ export default function PointSaladGame() {
               ))}
             </div>
           </div>
-          {/* Confirm Draft Button */}
           {canConfirm && (
             <div className="mt-8 flex justify-center">
               <button
@@ -526,6 +522,7 @@ export default function PointSaladGame() {
             </div>
           )}
         </section>
+
         {/* Player Hands Grid - Responsive */}
         <div
           className={`grid gap-4 ${
@@ -534,70 +531,70 @@ export default function PointSaladGame() {
               : "grid-cols-1 md:grid-cols-2"
           }`}
         >
-          {players.map((p, idx) => (
-            <PlayerBoard
-              key={p.id}
-              playerIndex={idx}
-              hand={p.hand}
-              isCurrentTurn={currentPlayerIdx === idx}
-              onFlipCard={handleFlipCardInHand}
-              scoreData={calculateSinglePlayerScore(
-                p.hand,
-                players.map((pl) => {
-                  const counts = {} as Record<VeggieType, number>;
-                  VEGGIES.forEach((v) => (counts[v] = 0));
-                  pl.hand.forEach((card) => {
-                    if (card.isFlippedToVeggie)
-                      counts[card.veggie] = (counts[card.veggie] || 0) + 1;
-                  });
-                  return counts;
-                }),
-                idx
-              )}
-              hasFlipped={currentPlayerIdx === idx && hasFlippedThisTurn}
-              onShowInfo={setExplainedCard}
-            />
-          ))}
+          {(() => {
+            const allCounts = players.map((pl) => {
+              const counts = {} as Record<VeggieType, number>;
+              VEGGIES.forEach((v) => (counts[v] = 0));
+              pl.hand.forEach((card) => {
+                if (card.isFlippedToVeggie)
+                  counts[card.veggie] = (counts[card.veggie] || 0) + 1;
+              });
+              return counts;
+            });
+            const playersScoreData = players.map((pl, idx) =>
+              calculateSinglePlayerScore(pl.hand, allCounts, idx)
+            );
+            const first = players[0];
+            return (
+              <>
+                <PlayerBoard
+                  key={first?.id ?? "p0"}
+                  playerIndex={0}
+                  hand={first ? first.hand : []}
+                  isCurrentTurn={currentPlayerIdx === 0}
+                  onFlipCard={handleFlipCardInHand}
+                  scoreData={playersScoreData[0]}
+                  hasFlipped={currentPlayerIdx === 0 && hasFlippedThisTurn}
+                  onShowInfo={setExplainedCard}
+                />
+                <PlayersAccordion
+                  key="accordion"
+                  players={players}
+                  playersScoreData={playersScoreData}
+                  onShowInfo={setExplainedCard}
+                />
+              </>
+            );
+          })()}
         </div>
-      </main>
-      {/* Explanation Modal */}
-      {explainedCard && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-          onClick={() => setExplainedCard(null)}
-        >
-          <div
-            className={`rounded-xl shadow-2xl max-w-sm w-full p-6 relative animate-in fade-in zoom-in duration-200 bg-slate-800`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
+
+        {/* Explained card overlay */}
+        {explainedCard && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/50"
               onClick={() => setExplainedCard(null)}
-              className={`absolute top-4 right-4 text-slate-400 hover:text-white`}
-            >
-              <X size={20} />
-            </button>
-            <h3
-              className={`text-xl font-bold mb-4 flex items-center gap-2 text-slate-100`}
-            >
-              <Info className="text-blue-500" /> Scoring Rule
-            </h3>
-            <div className="flex justify-center mb-6">
+            />
+            <div className="relative z-50 p-6 rounded-xl bg-slate-800">
               <div className="scale-75 origin-center">
                 <Card card={explainedCard} side="point" disabled={true} />
               </div>
+              <div
+                className={`p-4 rounded-lg font-medium text-center bg-slate-700 text-blue-300 mt-4`}
+              >
+                {getRuleDescription(explainedCard.rule)}
+              </div>
+              <p className="text-center text-xs mt-4 text-slate-500">
+                Tap outside to close
+              </p>
             </div>
-            <div
-              className={`p-4 rounded-lg font-medium text-center bg-slate-700 text-blue-300`}
-            >
-              {getRuleDescription(explainedCard.rule)}
-            </div>
-            <p className="text-center text-xs mt-4 text-slate-500">
-              Tap outside to close
-            </p>
           </div>
-        </div>
-      )}
-      {showTutorial && <TutorialModal onClose={() => setShowTutorial(false)} />}
+        )}
+
+        {showTutorial && (
+          <TutorialModal onClose={() => setShowTutorial(false)} />
+        )}
+      </main>
     </div>
   );
 }

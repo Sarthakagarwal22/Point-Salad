@@ -1,5 +1,5 @@
-import React from "react";
-import type { CardType, ScoreData, VeggieType } from "../types/game";
+import React, { useState } from "react";
+import type { CardType, ScoreData, VeggieType, Player } from "../types/game";
 import { PLAYER_COLORS, ICONS } from "../constants/veggies";
 import Card from "./Card";
 import { Trophy, RefreshCw } from "lucide-react";
@@ -7,6 +7,8 @@ import { Trophy, RefreshCw } from "lucide-react";
 interface PlayerBoardProps {
   playerIndex: number;
   hand: CardType[];
+  players?: Player[];
+  playersScoreData?: ScoreData[];
   isCurrentTurn: boolean;
   onFlipCard: (id: number) => void;
   scoreData: ScoreData;
@@ -17,6 +19,8 @@ interface PlayerBoardProps {
 const PlayerBoard: React.FC<PlayerBoardProps> = ({
   playerIndex,
   hand,
+  players,
+  playersScoreData,
   isCurrentTurn,
   onFlipCard,
   scoreData,
@@ -29,6 +33,15 @@ const PlayerBoard: React.FC<PlayerBoardProps> = ({
   const containerClasses = isCurrentTurn
     ? `bg-slate-800 border-2 ${pColor.border} shadow-lg ring-1 ${pColor.ring}`
     : "bg-slate-800 border border-slate-700";
+
+  // If this is the second card (index === 1), render an accordion for other players
+  const isAccordion = playerIndex === 1 && players && players.length > 1;
+  const otherPlayerIndices: number[] = isAccordion
+    ? players!.map((_, i: number) => i).filter((i: number) => i !== 0)
+    : [];
+  const [activeOther, setActiveOther] = useState<number>(
+    otherPlayerIndices[0] ?? -1
+  );
 
   return (
     <div
@@ -103,47 +116,115 @@ const PlayerBoard: React.FC<PlayerBoardProps> = ({
               Scroll for more
             </span>
           </div>
-
-          <div
-            className={`flex flex-wrap gap-4 justify-center rounded-lg p-3 border min-h-[160px] ${"bg-slate-900/50 border-slate-700"}`}
-          >
-            {pointCards.length === 0 && (
-              <div className="w-full text-center text-xs text-slate-400 italic self-center">
-                No point cards yet
+          {isAccordion ? (
+            <div className="rounded-lg border p-2 bg-slate-900/50 border-slate-700">
+              <div className="flex gap-2 mb-3 overflow-x-auto">
+                {otherPlayerIndices.map((idx: number) => (
+                  <button
+                    key={idx}
+                    onClick={() => setActiveOther(idx)}
+                    className={`px-3 py-1 rounded-md text-sm font-bold ${
+                      activeOther === idx
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-800 text-slate-300"
+                    }`}
+                  >
+                    Player {idx + 1}
+                  </button>
+                ))}
               </div>
-            )}
-            {pointCards.map((card) => (
-              <div key={card.id} className="relative group w-24 h-36">
-                {/* Card Display */}
-                <div className="w-full h-full transform hover:scale-105 transition-transform duration-200 origin-center">
-                  <Card
-                    card={card}
-                    side="point"
-                    disabled={!isCurrentTurn}
-                    onInfo={onShowInfo}
-                  />
+              <div className="rounded-lg p-3 border min-h-[160px]">
+                {activeOther === -1 ? (
+                  <div className="w-full text-center text-xs text-slate-400 italic">
+                    Select a player
+                  </div>
+                ) : (
+                  (() => {
+                    const other = players![activeOther];
+                    const otherScore = playersScoreData
+                      ? playersScoreData[activeOther]
+                      : undefined;
+                    const otherPointCards = other.hand.filter(
+                      (c: CardType) => !c.isFlippedToVeggie
+                    );
+                    return (
+                      <div className="flex flex-wrap gap-4 justify-center">
+                        {otherPointCards.length === 0 && (
+                          <div className="w-full text-center text-xs text-slate-400 italic self-center">
+                            No point cards
+                          </div>
+                        )}
+                        {otherPointCards.map((card: CardType) => (
+                          <div
+                            key={card.id}
+                            className="relative group w-24 h-36"
+                          >
+                            <div className="w-full h-full transform hover:scale-105 transition-transform duration-200 origin-center">
+                              <Card
+                                card={card}
+                                side="point"
+                                disabled={true}
+                                onInfo={onShowInfo}
+                              />
+                            </div>
+                            <div className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm border border-yellow-500 z-10">
+                              {otherScore
+                                ? otherScore.breakdown.find(
+                                    (b: { id: number; pts: number }) =>
+                                      b.id === card.id
+                                  )?.pts || 0
+                                : 0}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()
+                )}
+              </div>
+            </div>
+          ) : (
+            <div
+              className={`flex flex-wrap gap-4 justify-center rounded-lg p-3 border min-h-[160px] ${"bg-slate-900/50 border-slate-700"}`}
+            >
+              {pointCards.length === 0 && (
+                <div className="w-full text-center text-xs text-slate-400 italic self-center">
+                  No point cards yet
                 </div>
-
-                {/* Actions Overlay */}
-                <div className="absolute inset-0 pointer-events-none">
-                  <div className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm border border-yellow-500 z-10">
-                    {scoreData.breakdown.find((b) => b.id === card.id)?.pts ||
-                      0}
+              )}
+              {pointCards.map((card) => (
+                <div key={card.id} className="relative group w-24 h-36">
+                  {/* Card Display */}
+                  <div className="w-full h-full transform hover:scale-105 transition-transform duration-200 origin-center">
+                    <Card
+                      card={card}
+                      side="point"
+                      disabled={!isCurrentTurn}
+                      onInfo={onShowInfo}
+                    />
                   </div>
 
-                  {isCurrentTurn && !hasFlipped && (
-                    <button
-                      onClick={() => onFlipCard(card.id)}
-                      className="pointer-events-auto absolute -bottom-2 -right-2 bg-slate-800 text-white p-1.5 rounded-full shadow-lg hover:bg-black z-20 transition-transform hover:scale-110 border-2 border-white"
-                      title="Flip to Veggie"
-                    >
-                      <RefreshCw size={14} />
-                    </button>
-                  )}
+                  {/* Actions Overlay */}
+                  <div className="absolute inset-0 pointer-events-none">
+                    <div className="absolute -top-2 -right-2 bg-yellow-400 text-yellow-900 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm border border-yellow-500 z-10">
+                      {scoreData.breakdown.find((b) => b.id === card.id)?.pts ||
+                        0}
+                    </div>
+
+                    {isCurrentTurn && !hasFlipped && (
+                      <button
+                        onClick={() => onFlipCard(card.id)}
+                        className="pointer-events-auto absolute -bottom-2 -right-2 bg-slate-800 text-white p-1.5 rounded-full shadow-lg hover:bg-black z-20 transition-transform hover:scale-110 border-2 border-white"
+                        title="Flip to Veggie"
+                      >
+                        <RefreshCw size={14} />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
