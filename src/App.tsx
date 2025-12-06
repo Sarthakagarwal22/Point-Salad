@@ -1,10 +1,15 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import "./App.css";
 import { TURN_DURATION, PLAYER_COLORS, VEGGIES } from "./constants/veggies";
 import type { CardType, Player, VeggieType } from "./types/game";
 import { getRuleDescription } from "./utils/rules";
 import { generateDeck, balancePiles } from "./utils/deck";
 import { calculateSinglePlayerScore } from "./utils/score";
+import {
+  saveGameState,
+  loadGameState,
+  clearGameState,
+} from "./utils/localStorage";
 import Card from "./components/Card";
 import PlayerBoard from "./components/PlayerBoard";
 import TutorialModal from "./components/TutorialModal";
@@ -45,6 +50,55 @@ export default function PointSaladGame() {
   const [timer, setTimer] = useState<number>(TURN_DURATION);
   const [explainedCard, setExplainedCard] = useState<CardType | null>(null);
   const [showTutorial, setShowTutorial] = useState<boolean>(false);
+  const isInitialMount = useRef(true);
+
+  // Restore game state on mount
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      const saved = loadGameState();
+      if (saved) {
+        Promise.resolve().then(() => {
+          setGameState(saved.gameState);
+          setNumPlayers(saved.numPlayers);
+          setDrawPiles(saved.drawPiles);
+          setMarket(saved.market);
+          setPlayers(saved.players);
+          setCurrentPlayerIdx(saved.currentPlayerIdx);
+          setTurnAction(saved.turnAction);
+          setHasFlippedThisTurn(saved.hasFlippedThisTurn);
+          setTimer(saved.timer);
+        });
+      }
+    }
+  }, []);
+
+  // Save game state after every move
+  useEffect(() => {
+    if (!isInitialMount.current && gameState === "playing") {
+      saveGameState({
+        gameState,
+        numPlayers,
+        drawPiles,
+        market,
+        players,
+        currentPlayerIdx,
+        turnAction,
+        hasFlippedThisTurn,
+        timer,
+      });
+    }
+  }, [
+    gameState,
+    numPlayers,
+    drawPiles,
+    market,
+    players,
+    currentPlayerIdx,
+    turnAction,
+    hasFlippedThisTurn,
+    timer,
+  ]);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
@@ -94,6 +148,19 @@ export default function PointSaladGame() {
     setHasFlippedThisTurn(false);
     setTimer(TURN_DURATION);
     setGameState("playing");
+  };
+
+  const resetGame = () => {
+    clearGameState();
+    setGameState("setup");
+    setNumPlayers(2);
+    setDrawPiles([[], [], []]);
+    setMarket([null, null, null, null, null, null]);
+    setPlayers([]);
+    setCurrentPlayerIdx(0);
+    setTurnAction({ type: null, selectedIndices: [] });
+    setHasFlippedThisTurn(false);
+    setTimer(TURN_DURATION);
   };
 
   const handleDrawPointCard = (pileIndex: number) => {
@@ -289,6 +356,29 @@ export default function PointSaladGame() {
               ))}
             </div>
           </div>
+          {loadGameState() && (
+            <div className="mb-8">
+              <button
+                onClick={() => {
+                  const saved = loadGameState();
+                  if (saved) {
+                    setGameState(saved.gameState);
+                    setNumPlayers(saved.numPlayers);
+                    setDrawPiles(saved.drawPiles);
+                    setMarket(saved.market);
+                    setPlayers(saved.players);
+                    setCurrentPlayerIdx(saved.currentPlayerIdx);
+                    setTurnAction(saved.turnAction);
+                    setHasFlippedThisTurn(saved.hasFlippedThisTurn);
+                    setTimer(saved.timer);
+                  }
+                }}
+                className="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2"
+              >
+                <RotateCcw size={18} /> Resume Game
+              </button>
+            </div>
+          )}
           <div className="flex justify-center mb-4">
             <button
               onClick={() => setShowTutorial(true)}
@@ -382,7 +472,7 @@ export default function PointSaladGame() {
             className={`p-6 flex justify-center flex-shrink-0 border-t bg-slate-50 border-slate-100`}
           >
             <button
-              onClick={() => setGameState("setup")}
+              onClick={resetGame}
               className="flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white px-6 py-3 rounded-lg font-bold transition-colors"
             >
               <RotateCcw size={18} /> Play Again
@@ -435,7 +525,7 @@ export default function PointSaladGame() {
                 <BookOpen size={20} />
               </button>
               <button
-                onClick={() => setGameState("setup")}
+                onClick={resetGame}
                 className="p-2 rounded-full hover:bg-slate-700 text-slate-400"
               >
                 <RotateCcw size={20} />
